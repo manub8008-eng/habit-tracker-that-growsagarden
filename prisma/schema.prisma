@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+model User {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String
+  email            String   @unique
+  passwordHash     String
+  totalCompletions Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  habits       Habit[]
+  completions  HabitCompletion[]
+  streaks      Streak[]
+  gardens      UserGarden[]
+}
+
+model Habit {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  title       String
+  description String?
+  category    String   @default("general")
+  color       String   @default("#10b981")
+  icon        String   @default("sprout")
+  isArchived  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  completions HabitCompletion[]
+  streak      Streak?
+
+  @@index([userId])
+}
+
+model HabitCompletion {
+  id            String   @id @default(uuid()) @db.Uuid
+  habitId       String   @db.Uuid
+  userId        String   @db.Uuid
+  completedDate DateTime @db.Date
+  createdAt     DateTime @default(now())
+
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, completedDate])
+  @@index([userId, completedDate])
+}
+
+model Streak {
+  habitId            String    @id @db.Uuid
+  userId             String    @db.Uuid
+  currentStreak      Int       @default(0)
+  longestStreak      Int       @default(0)
+  lastCompletedDate  DateTime? @db.Date
+
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Plant {
+  id             Int    @id @default(autoincrement())
+  slug           String @unique
+  name           String
+  description    String
+  unlockRule     String
+  unlockThreshold Int
+  maxStage       Int    @default(4)
+
+  gardens UserGarden[]
+}
+
+model UserGarden {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  plantId      Int
+  growthPoints Int      @default(0)
+  currentStage Int      @default(0)
+  plotIndex    Int
+  unlockedAt   DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plant Plant @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, plantId])
+  @@index([userId])
+}
